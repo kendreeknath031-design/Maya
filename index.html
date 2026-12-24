@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maya Live</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0c101d">
+<link rel="icon" href="icon-192.png">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#070a14;color:#eef0fb;font-family:system-ui,sans-serif;display:flex;justify-content:center;--c:#8b7bff}
+  body[data-mood=happy]{--c:#ffc94d}
+  body[data-mood=excited]{--c:#ff8a4d}
+  body[data-mood=sad]{--c:#4d8dff}
+  body[data-mood=angry]{--c:#ff4560}
+  body[data-mood=surprised]{--c:#2ee6c5}
+  body[data-mood=love]{--c:#ff6fb5}
+  main{width:100%;max-width:460px;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#0c101d}
+  header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #252c42}
+  .logo{width:42px;height:42px;border-radius:50%;border:2px solid #7c6cff;box-shadow:0 0 14px #7c6cff;display:grid;place-items:center;font-size:11px;font-weight:700;color:#7fe3f5;flex:none}
+  .name{flex:1;font-weight:700}
+  .name small{display:block;font-weight:400;color:#8a91ab}
+  #badge{font-size:11px;font-weight:500;margin-left:6px;padding:2px 8px;border-radius:20px;background:#1d2336;color:#8a91ab}
+  #badge.on{background:#10323a;color:#3fe0d0}
+  select,button{font:inherit;color:inherit;background:#171d2e;border:1px solid #2c344d;border-radius:12px;padding:7px 10px;cursor:pointer}
+  #stage{flex:1;min-height:0;display:flex;flex-direction:column;background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px);background-size:36px 36px}
+  #status{align-self:center;margin-top:10px;padding:7px 16px;border-radius:30px;background:#1a2032;border:1px solid #2c344d;font-size:13px;text-align:center}
+  #orb{flex:3;min-height:0;width:100%;cursor:pointer}
+  #wave{flex:1;min-height:0;width:100%}
+  #chat{max-height:30%;overflow-y:auto;padding:6px 14px;display:flex;flex-direction:column;gap:8px}
+  .msg{padding:10px 14px;border-radius:16px;max-width:88%;line-height:1.4;background:#171c33;border:1px solid #2a3154;border-left:3px solid var(--c);align-self:flex-start;overflow-wrap:anywhere}
+  .msg.user{align-self:flex-end;background:#232a3b;border-left-width:1px;border-color:#3a4258}
+  .msg small{display:flex;gap:12px;justify-content:flex-end;color:#848ba3;margin-top:4px}
+  .msg small span{cursor:pointer}
+  .msg a{color:var(--c)}
+  #chips{display:flex;gap:8px;overflow-x:auto;padding:8px 14px;flex:none}
+  #chips button{white-space:nowrap;border-radius:30px;font-size:13px}
+  footer{position:relative;flex:none;margin:42px 10px 10px;padding:0 16px 12px;text-align:center;background:linear-gradient(#1b2134,#121728);border:1px solid #2c344d;border-radius:26px}
+  .dock{display:flex;align-items:center;justify-content:space-between;height:66px}
+  .side{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;padding:0;background:none;color:#9aa2bd;z-index:1}
+  svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .mic-wrap{position:absolute;left:50%;top:-38px;width:92px;height:92px;transform:translateX(-50%);display:grid;place-items:center}
+  .ring{position:absolute;inset:6px;border-radius:50%;border:1.5px solid #8f7bff;pointer-events:none;transform:scale(calc(1.12 + var(--level,0) * .25));opacity:.65;box-shadow:0 0 12px #8f7bff66}
+  .ring.two{border-color:#4fe3e8;transform:scale(calc(1.3 + var(--level,0) * .5));opacity:.28}
+  .live .ring.one{animation:ripple 1.8s ease-out infinite}
+  #live{position:relative;width:78px;height:78px;border-radius:50%;border:2px solid #ffffff55;padding:0;display:grid;place-items:center;color:#fff;background:linear-gradient(225deg,#5ef0ea,#6d83ff 50%,#b347ee);box-shadow:0 0 26px #7c6cffcc,inset 0 2px 10px #ffffff66;transition:transform .15s}
+  #live:active{transform:scale(.93)}
+  #live svg{width:34px;height:34px}
+  #live .stop,#live.on .mic{display:none}
+  #live.on .stop{display:block;fill:#fff}
+  .bars{position:absolute;top:-24px;width:calc(50% - 66px);height:48px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+  .bars.l{left:14px;-webkit-mask:linear-gradient(90deg,transparent,#000)}
+  .bars.r{right:14px;-webkit-mask:linear-gradient(270deg,transparent,#000)}
+  .bars i{width:2px;border-radius:2px;background:#a46cff;height:calc(3px + var(--h) * (5px + var(--level,0) * 38px))}
+  .bars.r i{background:#4fd6ee}
+  #hint{font-size:13px;color:#8a91ab}
+  @keyframes ripple{from{transform:scale(1);opacity:.8}to{transform:scale(1.65);opacity:0}}
+  dialog{width:min(92vw,420px);max-height:85vh;overflow-y:auto;border:1px solid #2c344d;border-radius:20px;background:#121728;color:inherit;padding:16px}
+  dialog::backdrop{background:#000a}
+  .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  dialog label{display:block;font-size:13px;color:#9aa2bd;margin:12px 0 4px}
+  dialog input,dialog select{width:100%;font:inherit;color:#eef0fb;background:#171d2e;border:1px solid #2c344d;border-radius:12px;padding:9px}
+  dialog input[type=range]{padding:0;accent-color:#8b7bff}
+  .wide{width:100%;margin-top:12px}
+  .danger{color:#ff6b7d}
+  .row{display:flex;gap:8px;margin-top:8px}
+  .row button:first-child{flex:1;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .row small{display:block;color:#848ba3}
+  .row .now{border-color:#8b7bff}
+</style>
+</head>
+<body data-mood="neutral" data-state="idle">
+<main>
+  <header>
+    <button id="histBtn" aria-label="Chat history">☰</button>
+    <div class="logo">MAYA</div>
+    <div class="name">MAYA <span id="badge">Offline</span><small>Personal AI</small></div>
+    <button id="setBtn" aria-label="Settings">⚙️</button>
+  </header>
+  <div id="stage">
+    <div id="status">✨ Tap the mic to start</div>
+    <canvas id="orb"></canvas>
+    <canvas id="wave"></canvas>
+  </div>
+  <div id="chat" aria-live="polite"></div>
+  <div id="chips">
+    <button data-ask="Help me plan my day. Ask me what I have to do.">📅 Plan my day</button>
+    <button data-ask="Help me draft an email. Ask me who it is for.">✉️ Draft email</button>
+    <button data-ask="Give me one useful idea for today.">💡 Ideas</button>
+    <button data-ask="Tell me a short joke.">😄 Joke</button>
+  </div>
+  <footer>
+    <div class="bars l"></div>
+    <div class="bars r"></div>
+    <div class="mic-wrap" id="micWrap">
+      <span class="ring one"></span><span class="ring two"></span>
+      <button id="live" aria-label="Start or end live mode">
+        <svg class="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>
+        <svg class="stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+      </button>
+    </div>
+    <div class="dock">
+      <button class="side" id="clear" aria-label="Clear chat" title="Clear chat"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 3h4M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+      <button class="side" id="hush" aria-label="Skip reply" title="Skip reply"><svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM19 5v14"/></svg></button>
+    </div>
+    <div id="hint">Tap to go live</div>
+  </footer>
+</main>
+
+<dialog id="histBox">
+  <div class="top"><b>Chats</b><button data-close>✕</button></div>
+  <button class="wide" id="newChat">＋ New chat</button>
+  <div id="list"></div>
+</dialog>
+
+<dialog id="setBox">
+  <div class="top"><b>Settings</b><button data-close>✕</button></div>
+  <label for="uname">Your name</label><input id="uname" maxlength="30">
+  <label for="lang">Language</label>
+  <select id="lang">
+    <option value="en-IN">English</option>
+    <option value="hi-IN">हिन्दी</option>
+    <option value="mr-IN">मराठी</option>
+  </select>
+  <label for="natural">Maya's voice</label>
+  <select id="natural">
+    <option value="Aoede">Natural: Aoede</option>
+    <option value="Kore">Natural: Kore</option>
+    <option value="Leda">Natural: Leda</option>
+    <option value="Sulafat">Natural: Sulafat</option>
+    <option value="off">Device voice only</option>
+  </select>
+  <label for="myVoice">My own voice ID (optional)</label><input id="myVoice" placeholder="voice_..." autocomplete="off">
+  <label for="voice">Backup device voice</label><select id="voice"></select>
+  <label for="rate">Speaking speed</label><input id="rate" type="range" min="0.7" max="1.4" step="0.1">
+  <label for="pitch">Voice pitch</label><input id="pitch" type="range" min="0.7" max="1.5" step="0.1">
+  <label for="style">Maya's personality</label>
+  <select id="style">
+    <option value="girlfriend">Girlfriend</option>
+    <option value="a patient teacher who explains simply">Teacher</option>
+    <option value="a polite, to-the-point professional assistant">Professional</option>
+  </select>
+  <label for="apiKey">Gemini API key</label><input id="apiKey" type="password" autocomplete="off">
+  <button class="wide" id="test">🔊 Test voice</button>
+  <button class="wide danger" id="wipe">Delete all data</button>
+</dialog>
+
+
+<script>
+const MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
+const FACES = ["neutral","happy","excited","sad","angry","surprised","love"];
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return localStorage.getItem(k) } catch { return null } },
+  set(k,v){ try { localStorage.setItem(k,v) } catch {} }
+};
+let key = store.get("maya_key") || "";
+let chats = [];
+try { chats = JSON.parse(store.get("maya_chats")) || [] } catch {}
+let chatId = null;
+let prefs = {natural:"Aoede", uname:"", voice:"", rate:"1", pitch:"1.1", style:"girlfriend", myVoice:""};
+try { Object.assign(prefs, JSON.parse(store.get("maya_prefs"))) } catch {}
+if (prefs.style === "a warm, friendly companion") prefs.style = "girlfriend";
+const GIRLFRIEND = "the user's AI girlfriend: affectionate, playful and caring, curious about their day, with light teasing. Keep it sweet and non-sexual. Never guilt-trip, act jealous or pressure them to stay, and be glad when they spend time with other people. If they seem to be under 18, be only a friendly friend";
+const current = () => chats.find(c => c.id === chatId);
+const saveChats = () => store.set("maya_chats", JSON.stringify(chats.slice(0, 50)));
+let live = false;
+let pulse = 0, sound = false, level = 0, t = 0;
+let audio = null, analyser = null, stream = null, data = null, meterId = 0;
+let turn = 0; // changes on stop or interrupt, so old replies are ignored
+let rec = null;
+let timer;
+
+function mood(name){
+  document.body.dataset.mood = FACES.includes(name) ? name : "neutral";
+}
+function state(name, label){
+  document.body.dataset.state = name;
+  $("status").textContent = "✨ " + label;
+}
+function bubble(role, text, time = Date.now()){
+  const d = document.createElement("div");
+  d.className = "msg " + role;
+  d.textContent = text;
+  const meta = document.createElement("small");
+  if (role === "model") {
+    const again = document.createElement("span");
+    again.textContent = "🔊 Read aloud";
+    again.onclick = () => { halt(); speak(text); };
+    meta.append(again);
+  }
+  meta.append(new Date(time).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}));
+  d.append(meta);
+  $("chat").append(d);
+  $("chat").scrollTop = $("chat").scrollHeight;
+  return d;
+}
+
+function halt(){
+  turn++;
+  clearTimeout(timer);
+  if (rec) { rec.onend = rec.onresult = rec.onerror = null; rec.abort(); rec = null; }
+  window.speechSynthesis?.cancel();
+  if (source) { source.onended = null; source.stop(); source = null; }
+}
+
+function stop(message){
+  live = false;
+  halt();
+  mood("neutral");
+  state("idle", message || "Tap the mic to start");
+  stopMeter();
+  $("live").classList.remove("on"); $("micWrap").classList.remove("live");
+  $("badge").textContent = "Offline"; $("badge").classList.remove("on");
+  $("hint").textContent = "Tap to go live";
+}
+
+function listen(){
+  if (!live) return;
+  halt();
+  const mine = turn;
+  let heard = "";
+  rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+  rec.lang = $("lang").value;
+  rec.interimResults = true;
+  rec.onresult = e => {
+    const r = e.results[e.results.length - 1];
+    pulse = 1; // wave jumps as words arrive
+    $("status").textContent = "✨ " + r[0].transcript;
+    if (r.isFinal) heard = r[0].transcript;
+  };
+  rec.onsoundstart = () => { sound = true; };
+  rec.onsoundend = () => { sound = false; };
+  sound = false;
+  rec.onerror = e => {
+    if (!["no-speech","aborted"].includes(e.error)) stop("Mic problem: " + e.error);
+  };
+  rec.onend = () => {
+    if (mine !== turn) return;
+    if (heard) respond(heard);
+    else timer = setTimeout(listen, 300);
+  };
+  state("listening", "Listening…");
+  rec.start();
+}
+
+// Natural voice from Gemini, with the device voice as backup
+const STYLES = {neutral:"warm, relaxed, conversational", happy:"cheerful, smiling", excited:"excited and lively", sad:"soft, gentle, caring", angry:"firm and serious", surprised:"surprised, curious", love:"affectionate and tender"};
+const VOICE_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+const resting = {}; // voice models that hit their limit, and until when
+let player = null, source = null, meter = null;
+
+function unlockAudio(){ // browsers only allow sound after a tap
+  player ||= new AudioContext();
+  player.resume();
+}
+
+async function speak(text){
+  const mine = turn;
+  if (prefs.natural !== "off" && key) {
+    unlockAudio();
+    state("thinking", "Getting my voice ready…");
+    for (const model of VOICE_MODELS) {
+      if (resting[model] > Date.now()) continue;
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "x-goog-api-key": key},
+          body: JSON.stringify({
+            contents: [{role: "user", parts: [{text, speech_metadata: {style: STYLES[document.body.dataset.mood]}}]}],
+            generationConfig: {responseModalities: ["AUDIO"], speechConfig: {voiceConfig: {voice: prefs.myVoice || prefs.natural}}}
+          }),
+          signal: AbortSignal.timeout(15000)
+        });
+        if (res.status === 429) resting[model] = Date.now() + 600000;
+        if (!res.ok) continue;
+        const b64 = (await res.json()).candidates[0].content.parts[0].inlineData.data;
+        const sound = await player.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer);
+        if (mine !== turn) return;
+        source = player.createBufferSource();
+        source.buffer = sound;
+        meter = player.createAnalyser();
+        meter.fftSize = 512;
+        source.connect(meter);
+        meter.connect(player.destination);
+        source.onended = () => {
+          source = null;
+          if (live) timer = setTimeout(listen, 400);
+          else state("idle", "Tap the mic to start");
+        };
+        state("speaking", "Speaking… tap the orb to interrupt");
+        return source.start();
+      } catch {}
+      if (mine !== turn) return;
+    }
+  }
+  if (mine === turn) deviceSpeak(text);
+}
+
+function deviceSpeak(text){
+  const mine = turn;
+  const done = () => {
+    if (mine !== turn) return;
+    clearTimeout(timer);
+    timer = setTimeout(listen, 400);
+  };
+  if (!window.speechSynthesis) return live ? done() : undefined;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = $("lang").value;
+  const voices = speechSynthesis.getVoices().filter(v => v.lang.replace("_","-") === u.lang);
+  u.voice = voices.find(v => v.name === prefs.voice) || voices.find(v => /natural|neural|online/i.test(v.name)) || voices.find(v => /female|heera|swara|neerja|aarohi/i.test(v.name)) || voices[0] || null;
+  u.pitch = +prefs.pitch;
+  u.rate = +prefs.rate;
+  u.onboundary = () => { pulse = 1; }; // one beat per spoken word, where the voice supports it
+  u.onend = u.onerror = () => {
+    if (mine !== turn) return;
+    if (live) done(); else { clearTimeout(timer); state("idle", "Tap the mic to start"); }
+  };
+  window.utterance = u; // stops Chrome from discarding it early
+  state("speaking", "Speaking… tap the orb to interrupt");
+  speechSynthesis.speak(u);
+  timer = setTimeout(done, 5000 + text.length * 120 / prefs.rate); // backup if the end event never fires
+}
+
+async function callGemini(messages){
+  const language = $("lang").selectedOptions[0].textContent;
+  const system = `You are Maya, ${prefs.style === "girlfriend" ? GIRLFRIEND : prefs.style}. You speak with a woman's voice, so in Hindi and Marathi always use feminine forms for yourself.${prefs.uname ? " The user's name is " + prefs.uname + "." : ""} Reply in ${language}, the way a real person talks: casual everyday words, contractions, small natural reactions like "oh" or "hmm" now and then, and sometimes a short follow-up question. Avoid formal or textbook phrasing. In Hindi or Marathi use simple spoken language, not bookish words. Use one to three short sentences, with no markdown or emojis. Choose the emotion that fits your reply and the user's feelings. Be gentle if the user is upset. You are an AI and say so if asked. If you don't know something, say so. Current date and time: ${new Date().toString()}.
+Answer only with JSON: {"emotion": one of ${FACES.join(", ")}, "reply": "what you say"}`;
+  let error;
+  for (const model of MODELS) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "x-goog-api-key": key},
+        body: JSON.stringify({
+          system_instruction: {parts: [{text: system}]},
+          contents: messages,
+          generationConfig: {responseMimeType: "application/json"}
+        }),
+        signal: AbortSignal.timeout(20000)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "Request failed (" + res.status + ")");
+      const raw = (data.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || "").join("");
+      const out = JSON.parse(raw);
+      if (out.reply) return out;
+      throw new Error("Empty reply");
+    } catch (e) { error = e; }
+  }
+  throw error;
+}
+
+async function respond(text){
+  const mine = turn;
+  bubble("user", text);
+
+  const sites = {youtube:"https://youtube.com", google:"https://google.com", whatsapp:"https://web.whatsapp.com"};
+  const site = text.toLowerCase().match(/^open (youtube|google|whatsapp)[.!]?$/)?.[1];
+  if (site) {
+    const a = document.createElement("a");
+    a.href = sites[site]; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Tap to open " + site;
+    bubble("model", "").prepend(a);
+    mood("happy");
+    return speak("Tap the link to open " + site);
+  }
+
+  state("thinking", "Thinking…");
+  const past = (current()?.msgs || []).slice(-20).map(m => ({role: m.role, parts: [{text: m.text}]}));
+  const messages = [...past, {role: "user", parts: [{text}]}];
+  const asked = Date.now();
+  try {
+    const out = await callGemini(messages);
+    if (mine !== turn) return;
+    let chat = current();
+    if (!chat) { chat = {id: chatId = Date.now(), title: text.slice(0, 40), msgs: []}; }
+    chat.msgs.push({role: "user", text, time: asked}, {role: "model", text: out.reply, time: Date.now()});
+    chat.updated = Date.now();
+    chats = [chat, ...chats.filter(c => c !== chat)];
+    saveChats();
+    store.set("maya_open", chatId);
+    mood(out.emotion);
+    bubble("model", out.reply);
+    speak(out.reply);
+  } catch (e) {
+    if (mine !== turn) return;
+    stop("Something went wrong");
+    mood("sad");
+    bubble("model", "Error: " + e.message);
+  }
+}
+
+function openBox(id){ stop(); $(id).showModal(); }
+
+function showChat(id){
+  stop();
+  chatId = id;
+  $("chat").textContent = "";
+  current()?.msgs.forEach(m => bubble(m.role, m.text, m.time));
+  store.set("maya_open", id || "");
+}
+
+function renderList(){
+  $("list").textContent = chats.length ? "" : "No chats yet.";
+  chats.forEach(c => {
+    const row = document.createElement("div"); row.className = "row";
+    const open = document.createElement("button"); open.textContent = c.title;
+    if (c.id === chatId) open.className = "now";
+    const date = document.createElement("small");
+    date.textContent = new Date(c.updated).toLocaleString([], {day:"numeric", month:"short", hour:"numeric", minute:"2-digit"});
+    open.append(date);
+    open.onclick = () => { showChat(c.id); $("histBox").close(); };
+    const del = document.createElement("button"); del.textContent = "🗑"; del.setAttribute("aria-label", "Delete chat");
+    del.onclick = () => {
+      if (!confirm("Delete this chat?")) return;
+      chats = chats.filter(x => x !== c); saveChats();
+      if (c.id === chatId) showChat(null);
+      renderList();
+    };
+    row.append(open, del);
+    $("list").append(row);
+  });
+}
+
+function fillVoices(){
+  const list = window.speechSynthesis ? speechSynthesis.getVoices().filter(v => v.lang.replace("_","-") === $("lang").value) : [];
+  $("voice").replaceChildren(new Option("Automatic", ""), ...list.map(v => new Option(v.name, v.name)));
+  $("voice").value = list.some(v => v.name === prefs.voice) ? prefs.voice : "";
+}
+
+function start(){
+  if (!(window.SpeechRecognition || window.webkitSpeechRecognition))
+    return stop("Live mode needs Chrome or Edge");
+  if (!key) { openBox("setBox"); $("apiKey").focus(); return; }
+  unlockAudio();
+  live = true;
+  $("live").classList.add("on"); $("micWrap").classList.add("live");
+  $("badge").textContent = "● Live"; $("badge").classList.add("on");
+  $("hint").textContent = "Tap to end";
+  startMeter();
+  mood("happy");
+  listen();
+}
+
+$("live").onclick = () => live ? stop() : start();
+$("orb").onclick = () => live ? listen() : start();
+document.querySelectorAll("#chips button").forEach(b => b.onclick = () => {
+  if (!live) start();
+  if (!live) return;
+  halt();
+  respond(b.dataset.ask);
+});
+$("histBtn").onclick = () => { renderList(); openBox("histBox"); };
+$("setBtn").onclick = () => openBox("setBox");
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+$("newChat").onclick = () => { showChat(null); $("histBox").close(); };
+$("lang").value = store.get("maya_lang") || "en-IN";
+$("lang").onchange = () => { store.set("maya_lang", $("lang").value); fillVoices(); };
+["natural","myVoice","uname","voice","rate","pitch","style"].forEach(id => {
+  $(id).value = prefs[id];
+  $(id).onchange = () => { prefs[id] = $(id).value.trim(); store.set("maya_prefs", JSON.stringify(prefs)); };
+});
+$("apiKey").value = key;
+$("apiKey").oninput = () => { key = $("apiKey").value.trim(); store.set("maya_key", key); };
+$("test").onclick = () => { halt(); speak($("lang").value === "en-IN" ? "Hello, I am Maya." : "नमस्कार, मी माया. मैं माया हूँ।"); };
+$("wipe").onclick = () => {
+  if (!confirm("Delete all chats, settings and the API key?")) return;
+  try { ["maya_chats","maya_prefs","maya_key","maya_lang","maya_open","maya_history"].forEach(k => localStorage.removeItem(k)); } catch {}
+  location.reload();
+};
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = fillVoices;
+fillVoices();
+showChat(Number(store.get("maya_open")) || null);
+mood("neutral");
+
+document.querySelectorAll(".bars").forEach(el => el.innerHTML = "<i></i>".repeat(18));
+$("clear").onclick = () => {
+  if (!current() || !confirm("Delete this chat?")) return;
+  chats = chats.filter(c => c.id !== chatId); saveChats(); showChat(null);
+};
+$("hush").onclick = () => { if (live) listen(); else { halt(); state("idle", "Tap the mic to start"); } };
+
+/* ---- Orb and wave ---- */
+
+// Real mic loudness on computers. Skipped on phones, where a second mic user can block speech recognition.
+async function startMeter(){
+  if (/Android|iPhone|iPad/i.test(navigator.userAgent)) return;
+  const id = ++meterId;
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({audio: true});
+    if (id !== meterId) return s.getTracks().forEach(x => x.stop());
+    stream = s;
+    audio = new AudioContext();
+    analyser = audio.createAnalyser();
+    analyser.fftSize = 512;
+    data = new Uint8Array(analyser.fftSize);
+    audio.createMediaStreamSource(s).connect(analyser);
+  } catch {}
+}
+function stopMeter(){
+  meterId++;
+  stream?.getTracks().forEach(x => x.stop());
+  audio?.close();
+  stream = audio = analyser = null;
+}
+
+function target(){
+  const s = document.body.dataset.state;
+  if (s === "listening") {
+    if (analyser) {
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (const v of data) sum += ((v - 128) / 128) ** 2;
+      return Math.min(1, Math.sqrt(sum / data.length) * 7);
+    }
+    return Math.max(pulse, sound ? .45 + .25 * Math.sin(t * 9) : .08);
+  }
+  if (s === "speaking" && source) {
+    const d = new Uint8Array(meter.fftSize);
+    meter.getByteTimeDomainData(d);
+    let sum = 0;
+    for (const v of d) sum += ((v - 128) / 128) ** 2;
+    return Math.min(1, Math.sqrt(sum / d.length) * 5);
+  }
+  if (s === "speaking") return .3 + .2 * Math.abs(Math.sin(t * 7)) + .5 * pulse;
+  if (s === "thinking") return .2;
+  return .05;
+}
+
+function fit(c){
+  const r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  const g = c.getContext("2d");
+  g.setTransform(r, 0, 0, r, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.globalCompositeOperation = "lighter";
+  return [g, w, h];
+}
+
+function draw(){
+  level += (target() - level) * .25;
+  pulse *= .88;
+  t += .016 + level * .03;
+  const c = getComputedStyle(document.body).getPropertyValue("--c").trim();
+  const colors = ["#4fe3e8", c, "#c45cff"];
+
+  let [g, w, h] = fit($("orb"));
+  const R = Math.max(1, Math.min(w, h) * .32 * (1 + level * .18));
+  g.translate(w / 2, h / 2);
+  const glow = g.createRadialGradient(0, 0, R * .2, 0, 0, R * 1.5);
+  glow.addColorStop(0, c + "22"); glow.addColorStop(.65, c + "55"); glow.addColorStop(1, c + "00");
+  g.fillStyle = glow;
+  g.beginPath(); g.arc(0, 0, R * 1.5, 0, 7); g.fill();
+  // swirling strands
+  for (let i = 0; i < 9; i++) {
+    g.strokeStyle = colors[i % 3]; g.globalAlpha = .55; g.lineWidth = 1.3;
+    g.beginPath();
+    for (let a = 0; a <= 6.3; a += .08) {
+      const r = R * (1 + (.04 + level * .12) * Math.sin(a * 3 + t * 3 + i));
+      const x = Math.cos(a) * r, y = Math.sin(a) * r * Math.cos(i * .7 + t * .6);
+      const k = i * .35 + t * .25;
+      g.lineTo(x * Math.cos(k) - y * Math.sin(k), x * Math.sin(k) + y * Math.cos(k));
+    }
+    g.stroke();
+  }
+  // outer rings
+  [-.45, .5, .03].forEach((tilt, i) => {
+    g.strokeStyle = colors[i]; g.globalAlpha = .5;
+    g.beginPath(); g.ellipse(0, 0, R * 1.35, R * .34, tilt + Math.sin(t + i) * .08, 0, 7); g.stroke();
+  });
+  // particles
+  g.globalAlpha = .8;
+  for (let i = 0; i < 30; i++) {
+    const a = i * 2.4 + t * (.2 + i % 3 * .1), d = R * (1.1 + (i % 7) * .06 + level * .2);
+    g.fillStyle = colors[i % 3];
+    g.fillRect(Math.cos(a) * d, Math.sin(a) * d * .85, 2, 2);
+  }
+
+  [g, w, h] = fit($("wave"));
+  const grad = g.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0, "#4fe3e8"); grad.addColorStop(.5, c); grad.addColorStop(1, "#b44cf0");
+  g.strokeStyle = grad; g.lineWidth = 1;
+  for (let j = -5; j <= 5; j++) {
+    g.globalAlpha = 1 - Math.abs(j) * .14;
+    g.beginPath();
+    for (let x = 0; x <= w; x += 3) {
+      const p = x / w;
+      const env = Math.sin(Math.PI * p) ** 2;
+      const y = h / 2 + env * Math.sin(p * 28 - t * 6) * Math.sin(p * 9 + t * 2) * h * .46 * (.06 + level) * (j / 5);
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  document.querySelector("footer").style.setProperty("--level", level.toFixed(3));
+  document.querySelectorAll(".bars i").forEach((b,i) => b.style.setProperty("--h", (.25 + .75 * Math.abs(Math.sin(i * 1.7 + t * 5))).toFixed(2)));
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
+</body>
+</html>
